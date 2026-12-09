@@ -304,7 +304,7 @@ const xlabel = i => series.intra ? new Date(series.x[i] * 1000).toLocaleString([
 function draw() {
   const f = frame(T.fk), s = est(), cur = MARKETS[stock.market].cur;
   $('sname').textContent = `${stock.t} · ${stock.name}`;
-  $('sdate').textContent = mode === 'history' ? `Hidden moment: ${xlabel(cut)}` : `Now: ${cur}${series.close.at(-1).toFixed(2)} · ${xlabel(cut)}`;
+  $('sdate').textContent = mode === 'history' ? `Hidden moment: ${xlabel(cut)}` : `Latest: ${cur}${series.close.at(-1).toFixed(2)} · ${xlabel(cut)}${series.intra && Date.now() / 1000 - series.x.at(-1) > 300 ? ` (data ~${Math.round((Date.now() / 1000 - series.x.at(-1)) / 60)} min delayed)` : ''}`;
   [['src', 'src'], ['fr', 'fk'], ['why', 'why'], ['stake', 'stake']].forEach(([el, k]) => [...$(el).children].forEach(b => b.classList.toggle('on', b.dataset.v === String(T[k]))));
   document.querySelectorAll('.dir button').forEach(b => b.classList.toggle('on', b.dataset.d === T.dir));
   const mine = T.dir === 'down' ? 1 - s.pUp : s.pUp, rec = Math.round(Math.max(50, mine * 100) / 5) * 5;
@@ -351,8 +351,8 @@ $('lock').onclick = async () => {
       <table style="width:100%;margin-top:8px;font-size:14px"><tr><td>Accuracy × confidence (${c.conf}%)</td><td>${sgn(r.pts.accuracy)}</td></tr><tr><td>Reasoning: ${esc(REASONS[c.reason].label)}</td><td>${sgn(r.pts.reasoning)}</td></tr><tr><td>Beat Hunch's ${Math.round((c.dir === 'up' ? c.appUp : 1 - c.appUp) * 100)}%</td><td>${sgn(r.pts.beat)}</td></tr></table>
       <button class="lock" id="again" style="background:#fff;margin-top:14px">Next round</button></div>`;
   } else {
-    const end = f.min ? `about ${new Date((saved.entryTs + f.min * 60) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : `the close in ${f.days} trading day${f.days > 1 ? 's' : ''}`;
-    $('result').innerHTML = `<div class="res pend"><div class="small">Locked at ${MARKETS[stock.market].cur}${saved.entryPrice.toFixed(2)} · ${esc(c.t)} ${c.dir === 'up' ? '▲' : '▼'} ${c.conf}%</div><div class="num" style="font-size:28px">Result at ${end}</div><p class="small" style="margin:6px 0 0">It settles by itself in "My portfolio".</p><button class="lock" id="again" style="background:#fff;margin-top:14px">Make another call</button></div>`;
+    const end = f.min ? `in about ${f.min} min` : `after the close in ${f.days} trading day${f.days > 1 ? 's' : ''}`;
+    $('result').innerHTML = `<div class="res pend"><div class="small">Locked at ${MARKETS[stock.market].cur}${saved.entryPrice.toFixed(2)} · ${esc(c.t)} ${c.dir === 'up' ? '▲' : '▼'} ${c.conf}%</div><div class="num" style="font-size:28px">Result ${end}</div><p class="small" style="margin:6px 0 0">It settles by itself in "My portfolio".</p><button class="lock" id="again" style="background:#fff;margin-top:14px">Make another call</button></div>`;
   }
   $('again').onclick = () => { setup(); $('ticket').scrollIntoView({ behavior: 'smooth' }); };
 };
@@ -371,7 +371,7 @@ async function refresh() {
   const done = live.filter(c => c.res), open = live.filter(c => !c.res), pnl = done.reduce((s, c) => s + c.res.pnl, 0);
   const unreal = open.reduce((s, c) => s + (c.now ? c.stake * (c.now / c.entryPrice - 1) * (c.dir === 'up' ? 1 : -1) : 0), 0);
   $('pk').innerHTML = [['Portfolio value', eur(1000 + pnl + unreal)], ['Live points', sgn(done.reduce((s, c) => s + c.res.pts.total, 0))], ['Calls right', done.length ? Math.round(done.filter(c => c.res.right).length / done.length * 100) + '%' : '—'], ['Open calls', open.length]].map(([k, v]) => `<div class="kpi"><div class="small mut">${k}</div><div class="num">${v}</div></div>`).join('');
-  $('pt').innerHTML = live.length ? [...live].reverse().map(c => { const f = frame(c.fk), cur = MARKETS[marketOf(c.t)].cur, due = f.min ? (c.entryTs + f.min * 60) * 1000 : null; return `<tr><td><b>${esc(c.t)}</b></td><td>${c.dir === 'up' ? '▲' : '▼'} ${f.label}</td><td class="n">${c.conf}%</td><td class="n">${cur}${c.entryPrice.toFixed(2)}</td><td class="n">${c.res ? pct(c.res.ret) : c.now ? pct(c.now / c.entryPrice - 1) + (due ? ` · ${due > Date.now() ? dur(due - Date.now()) + ' left' : 'settling'}` : ' · open') : 'open'}</td><td class="n ${c.res ? (c.res.pnl >= 0 ? 'pos' : 'neg') : ''}">${c.res ? eur(c.res.pnl) : '—'}</td><td class="n">${c.res ? sgn(c.res.pts.total) : '—'}</td></tr>`; }).join('') : '<tr><td colspan="7" class="mut">No live calls yet.</td></tr>';
+  $('pt').innerHTML = live.length ? [...live].reverse().map(c => { const f = frame(c.fk), cur = MARKETS[marketOf(c.t)].cur, due = f.min ? Date.parse(c.at) + (f.min + 1) * 60e3 : null; return `<tr><td><b>${esc(c.t)}</b></td><td>${c.dir === 'up' ? '▲' : '▼'} ${f.label}</td><td class="n">${c.conf}%</td><td class="n">${cur}${c.entryPrice.toFixed(2)}</td><td class="n">${c.res ? pct(c.res.ret) : c.now ? pct(c.now / c.entryPrice - 1) + (due ? ` · ${due > Date.now() ? dur(due - Date.now()) + ' left' : 'settling'}` : ' · open') : 'open'}</td><td class="n ${c.res ? (c.res.pnl >= 0 ? 'pos' : 'neg') : ''}">${c.res ? eur(c.res.pnl) : '—'}</td><td class="n">${c.res ? sgn(c.res.pts.total) : '—'}</td></tr>`; }).join('') : '<tr><td colspan="7" class="mut">No live calls yet.</td></tr>';
   const hr = stats(hist).histRows[0];
   $('hk').innerHTML = [['Skill rating', hr?.rating ?? '—'], ['Rounds', hist.length], ['Right', hr?.hit == null ? '—' : Math.round(hr.hit * 100) + '%']].map(([k, v]) => `<div class="kpi"><div class="small mut">${k}</div><div class="num">${v}</div></div>`).join('');
   const st = stats(all), cl = clubs.find(c => c.code === club);
