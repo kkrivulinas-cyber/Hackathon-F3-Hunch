@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hunch</title>
+<meta name="description" content="Hunch: call where a stock goes next on the US or Frankfurt market, back it with a confidence level, and score points with your club. Live 5-minute to 5-day calls, plus a history mode you can play any time.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quick party game for friends, with honest maths underneath
+   IDEA: a scoreboard and a trading ticket: tap, call, lock, reveal
+   PICTURE: the price chart with the hidden future revealed after the call
+   COLOUR/TYPE: scoreboard green-black, lime accent, up teal / down coral; Archivo + Inter
+   LAYOUT: one column of big tap targets on phones; chart beside the ticket when wide */
+:root{color-scheme:light dark;--bg:light-dark(#f6f8f4,#0d1510);--ink:light-dark(#0d1a12,#eef5ee);--mut:light-dark(#5a6a5f,#93a698);--rule:light-dark(#dde5dd,#1f2d24);--card:light-dark(#fff,#13201a);--lime:#c6f432;--deep:#0f2a1c;--up:light-dark(#0b8a63,#3ddc97);--down:#ff5a4e;--amb:#f2b01e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:Archivo,Inter,sans-serif;line-height:1.05;margin:0}
+.wrap{max-width:1120px;margin:0 auto;padding:0 max(4vw,14px)}
+.mut{color:var(--mut)}.small{font-size:13px}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:3px solid var(--amb);outline-offset:2px}
+.field{width:100%;min-height:46px;padding:10px 12px;border:1.5px solid var(--rule);border-radius:10px;background:var(--card)}
+.btn{min-height:46px;padding:10px 18px;border-radius:10px;border:0;background:var(--ink);color:var(--bg);font-weight:700;cursor:pointer}
+.btn.lime{background:var(--lime);color:var(--deep)}.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--rule)}
+.err{color:var(--down);font-size:14px;min-height:20px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#login{min-height:100vh;display:grid;place-items:center;background:var(--deep);padding:20px}
+.lcard{background:var(--card);border-radius:18px;padding:26px;width:100%;max-width:380px}
+.lcard h1{font-size:44px;font-weight:800}.lcard h1 i{color:var(--up);font-style:normal}
+.lcard label{display:block;font-weight:600;margin:14px 0 6px}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1.5px solid var(--rule);border-radius:10px;overflow:hidden;margin-top:18px}
+.seg button{border:0;background:none;padding:10px;font-weight:600;cursor:pointer;min-height:44px}.seg button.on{background:var(--ink);color:var(--bg)}
+</style>
+<section id="login" hidden>
+  <form class="lcard" id="lf">
+    <h1>Hunch<i>.</i></h1>
+    <p class="mut" style="margin:6px 0 0">Call the move. Back it with confidence. Beat your friends.</p>
+    <div class="seg" id="lseg"><button type="button" data-a="login" class="on">Log in</button><button type="button" data-a="register">Create account</button></div>
+    <label for="lu">Username</label><input class="field" id="lu" autocomplete="username" maxlength="16" placeholder="e.g. kostas">
+    <label for="lp">Password</label><input class="field" id="lp" type="password" autocomplete="current-password" maxlength="100" placeholder="at least 6 characters">
+    <p class="err" id="lerr"></p>
+    <button class="btn lime" style="width:100%" id="lbtn">Log in</button>
+    <p class="small mut" style="margin:14px 0 0">No email needed. Paper money only, not investment advice.</p>
+  </form>
+</section>
+
+<div id="app" hidden>
+<style>
+header{background:var(--deep);color:#fff;padding:14px 0 0}
+.hrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+header h1{font-size:34px;font-weight:800}header h1 i{color:var(--lime);font-style:normal}
+.hright{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.hright select{min-height:40px;border-radius:8px;border:1px solid #2d5240;background:#163a28;color:#fff;padding:6px 10px;max-width:220px}
+.hright .u{font-size:14px;color:var(--lime)}
+.hright button{min-height:40px;border-radius:8px;border:1px solid #2d5240;background:none;color:#cfe3d6;padding:6px 12px;cursor:pointer}
+nav.tabs{display:flex;gap:2px;margin-top:10px;overflow-x:auto}
+nav.tabs button{flex:none;background:none;border:0;color:#b9d3c3;padding:12px 14px;font-weight:600;cursor:pointer;border-bottom:3px solid transparent}
+nav.tabs button.on{color:#fff;border-color:var(--lime)}
+</style>
+<header><div class="wrap">
+  <div class="hrow"><h1>Hunch<i>.</i></h1>
+    <div class="hright"><select id="clubsel" aria-label="Active club"></select><span class="u" id="uname"></span><button id="logout">Log out</button></div></div>
+  <nav class="tabs" id="tabs"><button data-v="play" class="on">Play</button><button data-v="port">My portfolio</button><button data-v="board">Leaderboard</button><button data-v="clubs">Clubs</button><button data-v="rules">How points work</button></nav>
+</div></header>
+
+<style>
+.view{padding:20px 0 40px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:620px}
+.opt{text-align:left;border:2px solid var(--rule);background:var(--card);border-radius:12px;padding:11px 14px;cursor:pointer}
+.opt b{display:block;font-family:Archivo;font-size:17px}.opt span{font-size:13px;color:var(--mut)}
+.opt.on{border-color:var(--up);box-shadow:0 0 0 1px var(--up) inset}
+.status{margin-top:12px;border-radius:12px;padding:12px 14px;font-weight:500;max-width:620px}
+.status.open{background:light-dark(#e3f6ec,#123224);color:var(--up)}.status.closed{background:light-dark(#fff0ee,#3a1a17);color:var(--down)}
+.step{margin-top:18px}.lbl{font-weight:700;margin-bottom:8px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid var(--rule);background:var(--card);border-radius:99px;padding:8px 14px;cursor:pointer;min-height:44px;font-weight:500}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.chip.sug{border-color:var(--amb)}
+.chip small{color:var(--mut);margin-left:4px}.chip.on small{color:inherit}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:16px}
+.fig{position:relative;height:260px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.flag{font-size:14px;padding:5px 0 5px 12px;border-left:3px solid var(--amb);margin-top:6px}
+.dir{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dir button{min-height:62px;border-radius:14px;border:2px solid var(--rule);background:var(--card);font:800 22px Archivo;cursor:pointer}
+.dir .u.on{background:var(--up);border-color:var(--up);color:#fff}.dir .d.on{background:var(--down);border-color:var(--down);color:#fff}
+.prev{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:14px}.prev b{font-family:Archivo;font-size:18px}
+.lock{width:100%;min-height:56px;margin-top:20px;border:0;border-radius:14px;background:var(--lime);color:var(--deep);font:800 20px Archivo;cursor:pointer}
+.lock:disabled{opacity:.45;cursor:not-allowed}
+.res{border-radius:14px;padding:18px;color:#fff;margin-top:16px}.res.ok{background:var(--up)}.res.bad{background:var(--down)}.res.pend{background:var(--deep)}
+.res .num{font-size:46px;font-weight:800}.res td{padding:3px 0;border:0}.res td:last-child{text-align:right;font-weight:700}
+</style>
+<main class="wrap">
+<section class="view" id="v-play">
+  <div id="noclub" class="card" hidden style="margin-bottom:16px;max-width:620px"><b>Join or create a club to start playing.</b> <button class="btn" style="margin-left:8px" id="goclubs">Open clubs</button></div>
+  <div class="two" id="mode"><button class="opt on" data-m="live"><b>Live</b><span>Real market now · 5 min to 5 days</span></button><button class="opt" data-m="history"><b>History</b><span>Real past prices · play any time · instant result</span></button></div>
+  <div class="two" id="mkt" style="margin-top:8px"><button class="opt on" data-k="US"><b>US</b><span>NYSE / Nasdaq</span></button><button class="opt" data-k="DE"><b>Frankfurt</b><span>Xetra (Deutsche Börse)</span></button></div>
+  <div id="status"></div>
+
+  <div class="step"><div class="lbl">1 · Pick a stock</div>
+    <div class="chips" id="pop"></div>
+    <div style="display:flex;gap:8px;max-width:520px;margin-top:10px"><input class="field" id="q" placeholder="Search any company or ticker…" aria-label="Search stocks" autocomplete="off"></div>
+    <div class="chips" id="sres" style="margin-top:8px"></div>
+  </div>
+
+  <div id="ticket" hidden>
+    <div class="step"><div class="lbl">2 · Where did you see it?</div><div class="chips" id="src"></div></div>
+    <div class="grid step">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><h3 id="sname" style="font-size:21px"></h3><span class="small mut" id="sdate"></span></div>
+        <div class="fig"><svg id="chart" role="img" aria-label="Price chart"></svg></div>
+        <div id="flags"></div><div class="small mut" style="margin-top:8px" id="sugtext"></div>
+      </div>
+      <div>
+        <div class="lbl">3 · Timeframe</div><div class="chips" id="fr"></div>
+        <div class="step"><div class="lbl">4 · Up or down?</div><div class="dir"><button class="u" data-d="up">▲ Up</button><button class="d" data-d="down">▼ Down</button></div></div>
+        <div class="step"><div class="lbl">5 · Why?</div><div class="chips" id="why"></div></div>
+        <div class="step"><div class="lbl">6 · How sure are you? <span class="small mut" id="sugchip"></span></div><div class="chips" id="conf"></div><div class="prev" id="prev"></div></div>
+        <div class="step"><div class="lbl">7 · Paper stake</div><div class="chips" id="stake"></div></div>
+        <button class="lock" id="lock" disabled>Lock it in</button>
+        <p class="err" id="lockerr"></p>
+        <div id="result"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.kpi{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:14px}.kpi .num{font-size:28px;font-weight:800;margin-top:4px}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}
+th,td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--rule)}td.n,th.n{text-align:right;white-space:nowrap}
+.pos{color:var(--up);font-weight:600}.neg{color:var(--down);font-weight:600}.scroll{overflow-x:auto}
+</style>
+<section class="view" id="v-port" hidden>
+  <h2 style="font-size:28px">My paper portfolio</h2>
+  <p class="mut small" style="margin:4px 0 14px">Your <b>live</b> calls as real-money-style paper trades: €1,000 virtual start. "Up" buys, "down" bets against. Open minute calls settle by themselves.</p>
+  <div class="kpis" id="pk"></div>
+  <div class="scroll"><table><thead><tr><th>Stock</th><th>Call</th><th class="n">Sure</th><th class="n">Entry</th><th class="n">Move</th><th class="n">P&amp;L</th><th class="n">Points</th></tr></thead><tbody id="pt"></tbody></table></div>
+  <h3 style="font-size:20px;margin-top:26px">History mode</h3><div class="kpis" id="hk" style="margin-top:10px"></div>
+</section>
+
+<section class="view" id="v-board" hidden>
+  <div id="clubhead"></div>
+  <h3 style="font-size:22px;margin-top:20px">Live league · total points</h3>
+  <div class="scroll"><table><thead><tr><th>#</th><th>Player</th><th class="n">Points</th><th class="n">Calls</th><th class="n">Right</th><th class="n">Avg. sure</th><th class="n">Over-confidence</th><th class="n">Paper P&amp;L</th></tr></thead><tbody id="lt"></tbody></table></div>
+  <h3 style="font-size:22px;margin-top:26px">History league · skill rating</h3>
+  <p class="small mut" style="margin:4px 0 0">Average points over your last 20 rounds. Ranked from 5 rounds.</p>
+  <div class="scroll"><table><thead><tr><th>#</th><th>Player</th><th class="n">Rating</th><th class="n">Rounds</th><th class="n">Right</th><th class="n">Avg. sure</th><th class="n">Over-confidence</th></tr></thead><tbody id="ht"></tbody></table></div>
+  <h3 style="font-size:22px;margin-top:26px">Hype vs evidence league</h3>
+  <p class="small mut" style="margin:4px 0 0">Your club's own experiment across both modes: does hype beat evidence?</p>
+  <div class="kpis" id="league" style="margin-top:10px"></div>
+  <h3 style="font-size:22px;margin-top:26px">Latest calls</h3>
+  <div class="scroll"><table><thead><tr><th>Player</th><th>Mode</th><th>Stock</th><th>Call</th><th>Why</th><th>Seen on</th><th class="n">Sure</th><th class="n">Result</th></tr></thead><tbody id="feed"></tbody></table></div>
+</section>
+
+<section class="view" id="v-clubs" hidden>
+  <h2 style="font-size:28px">Clubs</h2>
+  <div class="kpis" style="margin-top:14px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">
+    <form class="kpi" id="cf"><b>Create a club</b><p class="small mut" style="margin:4px 0 10px">You get a 6-character code to share with friends.</p><input class="field" id="cname" placeholder="Club name, e.g. ISM F3 team" maxlength="30"><button class="btn lime" style="margin-top:10px;width:100%">Create club</button><p class="err" id="cerr"></p></form>
+    <form class="kpi" id="jf"><b>Join a club</b><p class="small mut" style="margin:4px 0 10px">Type the code a friend shared.</p><input class="field" id="jcode" placeholder="e.g. K7Q2MX" maxlength="6" style="text-transform:uppercase;letter-spacing:.2em"><button class="btn" style="margin-top:10px;width:100%">Join club</button><p class="err" id="jerr"></p></form>
+  </div>
+  <h3 style="font-size:20px;margin-top:24px">My clubs</h3><div id="clist"></div>
+</section>
+
+<section class="view" id="v-rules" hidden>
+  <h2 style="font-size:28px">How points work</h2>
+  <p style="max-width:70ch">Both modes use the <b>Brier score</b> forecasters use: <b>100 − 400 × (result − how sure you were)²</b>. Right at 100% earns +100, a 50% call earns 0, wrong at 100% costs −300. It is a <i>proper scoring rule</i>: over many calls you score best by saying exactly how sure you really are.</p>
+  <div class="kpis" style="margin-top:12px">
+    <div class="kpi"><div class="small mut">Live mode · points add up</div><div class="num">Brier + reasoning + bonuses</div><p class="small">Reasoning: news or company numbers +20 (+10 if wrong), chart +10/+5, gut 0, hype −10. Beat Hunch's estimate +15. Own research +5. <b>Day calls count ×2.</b> Paper portfolio tracks every live call.</p></div>
+    <div class="kpi"><div class="small mut">History mode · skill rating</div><div class="num">Average of last 20 rounds</div><p class="small">Per round: Brier + half the reasoning points + 10 for beating Hunch. Because you can play endlessly, the league ranks your <b>average</b>, not your total, so practice beats grinding.</p></div>
+  </div>
+  <p style="max-width:70ch;margin-top:16px"><b>Hunch's estimate</b>: how often this stock rose over the same timeframe in its recent history (minutes from the last 5 days, days from the last 6 months), pulled toward 50%, nudged down by warning flags on US stocks: a 5-day run-up over 20%, volume over 3× normal, an SEC filing to sell new shares, or a big move with no company filing.</p>
+  <p style="max-width:70ch"><b>Fair play:</b> live calls take their entry price and time from the server's live market data at the moment you lock in, and are refused while the market is closed or too close to the close.</p>
+  <table><thead><tr><th>In the game</th><th>MNG304 Topic 08</th></tr></thead><tbody>
+  <tr><td>Choosing a confidence level</td><td>Decisions under risk: you state a probability</td></tr>
+  <tr><td>Brier points, over-confidence column</td><td>Overconfidence bias, made visible and costly</td></tr>
+  <tr><td>Direction + timeframe + reason</td><td>A testable hypothesis that can be proved wrong</td></tr>
+  <tr><td>Reasoning points</td><td>Say vs do evidence: hype scores below news and numbers</td></tr>
+  <tr><td>"Seen on" + hype vs evidence league</td><td>Herding; the club tests whether hype works</td></tr>
+  <tr><td>Paper portfolio, history mode</td><td>Cheapest experiments: learn without risking money</td></tr>
+  <tr><td>Calls locked before you see friends'</td><td>Independent judgements against groupthink</td></tr>
+  </tbody></table>
+  <p class="small mut" style="margin-top:16px">Data: Yahoo Finance (US and Xetra prices, 1-minute and daily), SEC EDGAR (US filings), ApeWisdom (Reddit). Market hours: NYSE/Nasdaq 9:30–16:00 New York, Xetra 9:00–17:30 Frankfurt, weekdays except exchange holidays.</p>
+</section>
+</main>
+</div>
+
+<script type="module">
+import { MARKETS, marketOf, marketStatus, FRAMES, frame, REASONS, SOURCES, flags, suggest, previewPts, resolve, stats } from './game.js';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ls = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }, del: k => { try { localStorage.removeItem(k); } catch {} } };
+const pct = x => x == null ? '—' : (x > 0 ? '+' : '') + (x * 100).toFixed(2) + '%';
+const eur = x => (x < 0 ? '−€' : '€') + Math.abs(x).toFixed(0);
+const sgn = x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x);
+const when = ms => new Date(ms).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+const dur = ms => { const m = Math.max(0, Math.round(ms / 60000)), h = Math.floor(m / 60); return h >= 24 ? `${Math.floor(h / 24)} d ${h % 24} h` : h ? `${h} h ${m % 60} min` : `${m} min`; };
+const POP = { US: ['AAPL', 'NVDA', 'TSLA', 'AMD', 'PLTR', 'GME', 'AMC', 'SOFI', 'HOOD', 'MSTR', 'COIN', 'RKLB', 'IONQ', 'SOUN', 'RIVN', 'NIO'], DE: ['SAP.DE', 'SIE.DE', 'RHM.DE', 'ALV.DE', 'DTE.DE', 'BMW.DE', 'MBG.DE', 'VOW3.DE', 'ADS.DE', 'BAYN.DE', 'IFX.DE', 'AIR.DE', 'DBK.DE', 'LHA.DE', 'ZAL.DE', 'HFG.DE'] };
+
+let auth = ls.get('hunch-auth', null), clubs = [], club = ls.get('hunch-club', ''), calls = [];
+let mode = 'live', mk = 'US', stock = null, T = {}, cut = 0, series = null, timer = null;
+const cache = {};
+async function api(path, opt = {}) {
+  const r = await fetch(path, { ...opt, headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: 'Bearer ' + auth.token } : {}), ...(opt.headers || {}) } });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && auth && !path.startsWith('/api/auth')) { logout(); }
+  if (!r.ok) { const e = new Error(j.error || 'Something went wrong (' + r.status + ')'); e.status = r.status; throw e; }
+  return j;
+}
+
+/* ---------- login ---------- */
+let la = 'login';
+$('lseg').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; la = b.dataset.a; [...$('lseg').children].forEach(x => x.classList.toggle('on', x === b)); $('lbtn').textContent = la === 'login' ? 'Log in' : 'Create account'; $('lp').autocomplete = la === 'login' ? 'current-password' : 'new-password'; $('lerr').textContent = ''; };
+$('lf').onsubmit = async e => {
+  e.preventDefault(); $('lerr').textContent = ''; $('lbtn').disabled = true;
+  try { auth = await api('/api/auth', { method: 'POST', body: JSON.stringify({ action: la, username: $('lu').value, password: $('lp').value }) }); ls.set('hunch-auth', auth); $('lp').value = ''; boot(); }
+  catch (er) { $('lerr').textContent = er.message; } finally { $('lbtn').disabled = false; }
+};
+function logout() { auth = null; ls.del('hunch-auth'); $('app').hidden = true; $('login').hidden = false; }
+$('logout').onclick = logout;
+
+/* ---------- clubs ---------- */
+async function loadClubs() {
+  try { clubs = (await api('/api/clubs')).clubs; } catch (e) { clubs = []; $('clist').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+  if (!clubs.find(c => c.code === club)) club = clubs[0]?.code || '';
+  ls.set('hunch-club', club); drawClubs();
+}
+function drawClubs() {
+  $('clubsel').innerHTML = clubs.length ? clubs.map(c => `<option value="${c.code}" ${c.code === club ? 'selected' : ''}>${esc(c.name)}</option>`).join('') : '<option>No club yet</option>';
+  $('noclub').hidden = !!club;
+  $('clist').innerHTML = clubs.length ? clubs.map(c => `<div class="kpi" style="margin-top:10px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div><b>${esc(c.name)}</b>${c.code === club ? ' <span class="small pos">· playing</span>' : ''}<div class="small mut">${c.members.length} member${c.members.length > 1 ? 's' : ''}: ${c.members.map(esc).join(', ')}</div></div><div style="display:flex;gap:8px;align-items:center"><span class="num" style="font-size:22px;letter-spacing:.15em">${c.code}</span><button class="btn ghost" data-copy="${c.code}">Copy code</button>${c.code !== club ? `<button class="btn" data-use="${c.code}">Play here</button>` : ''}</div></div>`).join('') : '<p class="mut">You are not in a club yet.</p>';
+}
+$('clubsel').onchange = e => { club = e.target.value; ls.set('hunch-club', club); drawClubs(); };
+$('clist').onclick = async e => {
+  const c = e.target.closest('[data-copy]'), u = e.target.closest('[data-use]');
+  if (c) { try { await navigator.clipboard.writeText(c.dataset.copy); c.textContent = 'Copied'; } catch { c.textContent = c.dataset.copy; } }
+  if (u) { club = u.dataset.use; ls.set('hunch-club', club); drawClubs(); }
+};
+$('cf').onsubmit = async e => { e.preventDefault(); $('cerr').textContent = ''; try { const c = await api('/api/clubs', { method: 'POST', body: JSON.stringify({ action: 'create', name: $('cname').value }) }); club = c.code; $('cname').value = ''; await loadClubs(); } catch (er) { $('cerr').textContent = er.message; } };
+$('jf').onsubmit = async e => { e.preventDefault(); $('jerr').textContent = ''; try { const c = await api('/api/clubs', { method: 'POST', body: JSON.stringify({ action: 'join', code: $('jcode').value.trim().toUpperCase() }) }); club = c.code; $('jcode').value = ''; await loadClubs(); } catch (er) { $('jerr').textContent = er.message; } };
+$('goclubs').onclick = () => show('clubs');
+
+/* ---------- tabs ---------- */
+$('tabs').onclick = e => { const b = e.target.closest('[data-v]'); if (b) show(b.dataset.v); };
+function show(v) { [...$('tabs').children].forEach(b => b.classList.toggle('on', b.dataset.v === v)); ['play', 'port', 'board', 'clubs', 'rules'].forEach(k => $('v-' + k).hidden = k !== v); if (v === 'port' || v === 'board') refresh(); if (v === 'clubs') loadClubs(); }
+
+/* ---------- play setup ---------- */
+$('mode').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; mode = b.dataset.m; [...$('mode').children].forEach(x => x.classList.toggle('on', x === b)); drawStatus(); if (stock) setup(); };
+$('mkt').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; mk = b.dataset.k; [...$('mkt').children].forEach(x => x.classList.toggle('on', x === b)); drawPop(); drawStatus(); $('sres').innerHTML = ''; $('q').value = ''; };
+function drawStatus() {
+  if (mode !== 'live') { $('status').innerHTML = ''; return; }
+  const s = marketStatus(mk), M = MARKETS[mk];
+  $('status').innerHTML = s.open ? `<div class="status open">The ${M.short} market is open · closes ${when(s.closeTs)} (in ${dur(s.closeTs - Date.now())})</div>`
+    : `<div class="status closed"><b>The ${M.short} market is closed.</b> Come back ${s.nextOpen ? `${when(s.nextOpen)} your time (in ${dur(s.nextOpen - Date.now())})` : 'on the next trading day'}. Meanwhile, play <b>History</b> mode or switch market.</div>`;
+  if (stock) draw();
+}
+setInterval(drawStatus, 30000);
+function drawPop() { $('pop').innerHTML = POP[mk].map(t => `<button class="chip" data-t="${t}"><b>${t.replace('.DE', '')}</b></button>`).join('') + (mk === 'US' ? '<span id="trend"></span>' : ''); if (mk === 'US') trending(); }
+async function trending() { try { const j = await api('/api/trending'); const el = $('trend'); if (el) el.outerHTML = j.list.filter(x => !POP.US.includes(x.t)).slice(0, 6).map(x => `<button class="chip" data-t="${esc(x.t)}"><b>${esc(x.t)}</b><small>Reddit ↑</small></button>`).join(''); } catch {} }
+$('pop').onclick = $('sres').onclick = e => { const b = e.target.closest('[data-t]'); if (b) pick(b.dataset.t); };
+let qt; $('q').oninput = () => { clearTimeout(qt); qt = setTimeout(async () => { const q = $('q').value.trim(); if (!q) { $('sres').innerHTML = ''; return; } try { const r = (await api(`/api/search?market=${mk}&q=${encodeURIComponent(q)}`)).results; $('sres').innerHTML = r.length ? r.map(x => `<button class="chip" data-t="${esc(x.t)}"><b>${esc(x.t)}</b><small>${esc(x.name)} · ${esc(x.ex)}</small></button>`).join('') : '<span class="small mut">No matches on this market.</span>'; } catch { $('sres').innerHTML = '<span class="small mut">Search unavailable.</span>'; } }, 300); };
+
+async function getStock(t, fresh) { if (fresh) delete cache[t]; return cache[t] ??= api(`/api/stock?t=${encodeURIComponent(t)}`).catch(e => { delete cache[t]; throw e; }); }
+async function pick(t) {
+  $('ticket').hidden = false; $('sname').textContent = `${t} · loading…`; $('result').innerHTML = ''; $('lockerr').textContent = '';
+  try { stock = await getStock(t, true); } catch (e) { $('sname').textContent = `${t}: ${e.message}`; stock = null; return; }
+  if (stock.daily.close.length < 30) { $('sname').textContent = `${t}: not enough price history`; stock = null; return; }
+  setup(); $('ticket').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+const chipRow = (el, items, key) => { $(el).innerHTML = items.map(([v, l]) => `<button class="chip" data-v="${v}">${l}</button>`).join(''); $(el).onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; T[key] = b.dataset.v; if (key === 'fk') place(); draw(); }; };
+function setup() {
+  T = { src: null, fk: mode === 'live' && stock.intra ? '5m' : '1d', dir: null, why: null, conf: null, stake: '100' };
+  chipRow('src', Object.entries(SOURCES), 'src');
+  chipRow('fr', FRAMES.filter(f => f.days || stock.intra).map(f => [f.k, f.label]), 'fk');
+  chipRow('why', Object.entries(REASONS).map(([k, r]) => [k, r.label]), 'why');
+  chipRow('stake', [['50', '€50'], ['100', '€100'], ['250', '€250']], 'stake');
+  $('result').innerHTML = ''; $('lock').hidden = false; place(); draw();
+}
+// choose the series and the cut point (the "now" of this call)
+function place() {
+  const f = frame(T.fk);
+  if (f.min) { const I = stock.intra; series = { x: I.ts, close: I.close, intra: true }; }
+  else series = { x: stock.daily.dates, close: stock.daily.close, intra: false };
+  const n = series.close.length, steps = f.min || f.days;
+  if (mode === 'live') { cut = n - 1; return; }
+  const ok = []; for (let i = 30; i + steps < n; i++) if (!series.intra || series.x[i + steps] - series.x[i] <= (steps + 3) * 60) ok.push(i);
+  cut = ok.length ? ok[Math.floor(Math.random() * ok.length)] : n - 1 - steps;
+}
+document.querySelector('.dir').onclick = e => { const b = e.target.closest('[data-d]'); if (b) { T.dir = b.dataset.d; draw(); } };
+function est() {
+  const f = frame(T.fk), fl = f.days ? flags(stock.daily, stock.filings, cut) : [];
+  return { ...suggest(series.close, f.min || f.days, cut, fl), fl };
+}
+const xlabel = i => series.intra ? new Date(series.x[i] * 1000).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : series.x[i];
+function draw() {
+  const f = frame(T.fk), s = est(), cur = MARKETS[stock.market].cur;
+  $('sname').textContent = `${stock.t} · ${stock.name}`;
+  $('sdate').textContent = mode === 'history' ? `Hidden moment: ${xlabel(cut)}` : `Now: ${cur}${series.close.at(-1).toFixed(2)} · ${xlabel(cut)}`;
+  [['src', 'src'], ['fr', 'fk'], ['why', 'why'], ['stake', 'stake']].forEach(([el, k]) => [...$(el).children].forEach(b => b.classList.toggle('on', b.dataset.v === String(T[k]))));
+  document.querySelectorAll('.dir button').forEach(b => b.classList.toggle('on', b.dataset.d === T.dir));
+  const mine = T.dir === 'down' ? 1 - s.pUp : s.pUp, rec = Math.round(Math.max(50, mine * 100) / 5) * 5;
+  $('conf').innerHTML = [...new Set([50, 60, 70, 80, 90, 100, rec])].sort((a, b) => a - b).map(c => `<button class="chip${c === +T.conf ? ' on' : ''}${T.dir && c === rec ? ' sug' : ''}" data-v="${c}">${c}%</button>`).join('');
+  $('conf').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { T.conf = +b.dataset.v; draw(); } };
+  $('sugchip').innerHTML = `Hunch says <b>${Math.round(s.pUp * 100)}% up</b> in ${f.label}`;
+  $('sugtext').textContent = `Hunch's estimate: in ${s.n} past ${f.label} windows this stock rose ${s.ups} times; pulled toward 50%${s.fl.length ? ', adjusted for the flags above' : ''}.`;
+  $('flags').innerHTML = s.fl.map(x => `<div class="flag">${esc(x.text)}${x.url ? ` · <a href="${esc(x.url)}" target="_blank" rel="noopener">filing</a>` : ''}</div>`).join('');
+  $('prev').innerHTML = T.conf ? (p => `<span>If right <b class="pos">${sgn(p.ifRight)}</b></span><span>If wrong <b class="neg">${sgn(p.ifWrong)}</b></span><span class="mut">${mode === 'live' ? (f.days ? 'day call ×2' : '') : 'history rating'}</span>`)(previewPts(mode, T.conf, T.why || 'gut', T.fk)) : '';
+  const closed = mode === 'live' && !marketStatus(stock.market).open;
+  $('lock').disabled = !club || closed || !(T.src && T.dir && T.why && T.conf);
+  $('lock').textContent = !club ? 'Join a club first' : closed ? 'Market closed: come back later' : !T.src ? 'Pick where you saw it' : !T.dir ? 'Pick up or down' : !T.why ? 'Pick a reason' : !T.conf ? 'Pick how sure you are' : `Lock it in · ${T.dir === 'up' ? '▲' : '▼'} ${T.conf}% · ${f.label}`;
+  chart();
+}
+function chart(reveal) {
+  const svg = $('chart'), W = svg.clientWidth, H = svg.clientHeight; if (!W || !series) return;
+  const f = frame(T.fk), steps = f.min || f.days, back = series.intra ? 90 : 45, from = Math.max(0, cut - back), to = reveal ? Math.min(series.close.length - 1, cut + steps) : cut, span = cut + Math.max(steps, Math.round(back / 8)) - from;
+  const seg = series.close.slice(from, to + 1), lo = Math.min(...seg) * .998, hi = Math.max(...seg) * 1.002, m = { l: 8, r: 58, t: 12, b: 22 };
+  const x = i => m.l + (i - from) / span * (W - m.l - m.r), y = v => m.t + (1 - (v - lo) / ((hi - lo) || 1)) * (H - m.t - m.b);
+  const pts = (a, b) => series.close.slice(a, b + 1).map((v, k) => `${x(a + k)},${y(v)}`).join(' ');
+  let g = `<line x1="${x(cut)}" x2="${x(cut)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--mut)" stroke-dasharray="3 4"/><polyline fill="none" stroke="var(--ink)" stroke-width="2.2" points="${pts(from, cut)}"/>`;
+  if (reveal) { const up = series.close[to] > series.close[cut]; g += `<polyline fill="none" stroke="${up ? 'var(--up)' : 'var(--down)'}" stroke-width="3.5" points="${pts(cut, to)}"/><circle cx="${x(to)}" cy="${y(series.close[to])}" r="5" fill="${up ? 'var(--up)' : 'var(--down)'}"/>`; }
+  else g += `<rect x="${x(cut) + 4}" y="${m.t}" width="${Math.max(0, W - m.r - x(cut) - 4)}" height="${H - m.t - m.b}" fill="var(--rule)" opacity=".5" rx="6"/><text x="${(x(cut) + W - m.r) / 2}" y="${H / 2}" text-anchor="middle" font-size="22" font-weight="800" fill="var(--mut)">?</text>`;
+  g += [hi, lo].map(v => `<text x="${W - m.r + 6}" y="${y(v) + 4}" font-size="12" fill="var(--mut)">${v.toFixed(2)}</text>`).join('');
+  if (W > 480) g += `<text x="${m.l}" y="${H - 5}" font-size="11" fill="var(--mut)">${esc(xlabel(from))}</text>`;
+  svg.innerHTML = g + `<circle cx="${x(cut)}" cy="${y(series.close[cut])}" r="4.5" fill="var(--ink)"/>`;
+}
+new ResizeObserver(() => chart()).observe($('chart'));
+
+$('lock').onclick = async () => {
+  if ($('lock').disabled) return; $('lock').disabled = true; $('lockerr').textContent = '';
+  const f = frame(T.fk), s = est(), steps = f.min || f.days;
+  const c = { t: stock.t, mode, fk: T.fk, dir: T.dir, conf: +T.conf, appUp: s.pUp, stake: +T.stake, reason: T.why, source: T.src };
+  if (mode === 'history') Object.assign(c, { entryPrice: series.close[cut], exitPrice: series.close[cut + steps], entryAt: String(series.x[cut]), exitAt: String(series.x[cut + steps]) });
+  let saved;
+  try { saved = (await api('/api/calls', { method: 'POST', body: JSON.stringify({ club, call: c }) })).call; }
+  catch (e) { $('lockerr').textContent = e.message === 'Market closed' ? 'The market just closed. Come back later or play History.' : e.message; $('lock').disabled = false; return; }
+  $('lock').hidden = true;
+  if (mode === 'history') {
+    const r = resolve(saved); chart(true);
+    $('result').innerHTML = `<div class="res ${r.right ? 'ok' : 'bad'}"><div class="small">${r.right ? 'You called it' : 'Not this time'} · ${esc(c.t)} went ${r.ret > 0 ? 'up' : 'down'} ${(Math.abs(r.ret) * 100).toFixed(2)}% in ${f.label}</div><div class="num">${sgn(r.pts.total)} pts</div>
+      <table style="width:100%;margin-top:8px;font-size:14px"><tr><td>Accuracy × confidence (${c.conf}%)</td><td>${sgn(r.pts.accuracy)}</td></tr><tr><td>Reasoning: ${esc(REASONS[c.reason].label)}</td><td>${sgn(r.pts.reasoning)}</td></tr><tr><td>Beat Hunch's ${Math.round((c.dir === 'up' ? c.appUp : 1 - c.appUp) * 100)}%</td><td>${sgn(r.pts.beat)}</td></tr></table>
+      <button class="lock" id="again" style="background:#fff;margin-top:14px">Next round</button></div>`;
+  } else {
+    const end = f.min ? `about ${new Date((saved.entryTs + f.min * 60) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : `the close in ${f.days} trading day${f.days > 1 ? 's' : ''}`;
+    $('result').innerHTML = `<div class="res pend"><div class="small">Locked at ${MARKETS[stock.market].cur}${saved.entryPrice.toFixed(2)} · ${esc(c.t)} ${c.dir === 'up' ? '▲' : '▼'} ${c.conf}%</div><div class="num" style="font-size:28px">Result at ${end}</div><p class="small" style="margin:6px 0 0">It settles by itself in "My portfolio".</p><button class="lock" id="again" style="background:#fff;margin-top:14px">Make another call</button></div>`;
+  }
+  $('again').onclick = () => { setup(); $('ticket').scrollIntoView({ behavior: 'smooth' }); };
+};
+
+/* ---------- portfolio & leaderboard ---------- */
+async function settled() {
+  const tick = [...new Set(calls.filter(c => c.mode === 'live').map(c => c.t))], data = {};
+  await Promise.all(tick.map(async t => { try { data[t] = await getStock(t, true); } catch {} }));
+  return calls.map(c => ({ ...c, res: resolve(c, data[c.t]), now: data[c.t]?.intra?.close.at(-1) ?? data[c.t]?.daily.close.at(-1) }));
+}
+async function refresh() {
+  clearTimeout(timer);
+  if (!club) { $('pt').innerHTML = $('lt').innerHTML = $('ht').innerHTML = '<tr><td colspan="8" class="mut">Join a club first.</td></tr>'; return; }
+  try { calls = (await api(`/api/calls?club=${club}`)).calls; } catch (e) { $('clubhead').innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  const all = await settled(), me = auth.username, live = all.filter(c => c.mode === 'live' && c.name === me), hist = all.filter(c => c.mode === 'history' && c.name === me && c.res);
+  const done = live.filter(c => c.res), open = live.filter(c => !c.res), pnl = done.reduce((s, c) => s + c.res.pnl, 0);
+  const unreal = open.reduce((s, c) => s + (c.now ? c.stake * (c.now / c.entryPrice - 1) * (c.dir === 'up' ? 1 : -1) : 0), 0);
+  $('pk').innerHTML = [['Portfolio value', eur(1000 + pnl + unreal)], ['Live points', sgn(done.reduce((s, c) => s + c.res.pts.total, 0))], ['Calls right', done.length ? Math.round(done.filter(c => c.res.right).length / done.length * 100) + '%' : '—'], ['Open calls', open.length]].map(([k, v]) => `<div class="kpi"><div class="small mut">${k}</div><div class="num">${v}</div></div>`).join('');
+  $('pt').innerHTML = live.length ? [...live].reverse().map(c => { const f = frame(c.fk), cur = MARKETS[marketOf(c.t)].cur, due = f.min ? (c.entryTs + f.min * 60) * 1000 : null; return `<tr><td><b>${esc(c.t)}</b></td><td>${c.dir === 'up' ? '▲' : '▼'} ${f.label}</td><td class="n">${c.conf}%</td><td class="n">${cur}${c.entryPrice.toFixed(2)}</td><td class="n">${c.res ? pct(c.res.ret) : c.now ? pct(c.now / c.entryPrice - 1) + (due ? ` · ${due > Date.now() ? dur(due - Date.now()) + ' left' : 'settling'}` : ' · open') : 'open'}</td><td class="n ${c.res ? (c.res.pnl >= 0 ? 'pos' : 'neg') : ''}">${c.res ? eur(c.res.pnl) : '—'}</td><td class="n">${c.res ? sgn(c.res.pts.total) : '—'}</td></tr>`; }).join('') : '<tr><td colspan="7" class="mut">No live calls yet.</td></tr>';
+  const hr = stats(hist).histRows[0];
+  $('hk').innerHTML = [['Skill rating', hr?.rating ?? '—'], ['Rounds', hist.length], ['Right', hr?.hit == null ? '—' : Math.round(hr.hit * 100) + '%']].map(([k, v]) => `<div class="kpi"><div class="small mut">${k}</div><div class="num">${v}</div></div>`).join('');
+  const st = stats(all), cl = clubs.find(c => c.code === club);
+  $('clubhead').innerHTML = cl ? `<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:end"><div><h2 style="font-size:28px">${esc(cl.name)}</h2><div class="small mut">${cl.members.length} members · share code <b style="letter-spacing:.15em;color:var(--ink)">${cl.code}</b> so friends can join</div></div></div>` : '';
+  const ov = r => r.over == null ? '—' : `<span class="${r.over > 0.1 ? 'neg' : ''}">${r.over > 0 ? '+' : ''}${Math.round(r.over * 100)} pts</span>`;
+  $('lt').innerHTML = st.liveRows.length ? st.liveRows.map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r.name)}</b></td><td class="n"><b>${sgn(r.pts)}</b></td><td class="n">${r.n}${r.open ? ` +${r.open} open` : ''}</td><td class="n">${r.hit == null ? '—' : Math.round(r.hit * 100) + '%'}</td><td class="n">${r.avgConf == null ? '—' : Math.round(r.avgConf * 100) + '%'}</td><td class="n">${ov(r)}</td><td class="n ${r.pnl >= 0 ? 'pos' : 'neg'}">${eur(r.pnl)}</td></tr>`).join('') : '<tr><td colspan="8" class="mut">No settled live calls yet.</td></tr>';
+  $('ht').innerHTML = st.histRows.length ? st.histRows.map((r, i) => `<tr><td>${r.n >= 5 ? i + 1 : '–'}</td><td><b>${esc(r.name)}</b></td><td class="n"><b>${r.rating ?? '—'}</b></td><td class="n">${r.n}</td><td class="n">${r.hit == null ? '—' : Math.round(r.hit * 100) + '%'}</td><td class="n">${r.avgConf == null ? '—' : Math.round(r.avgConf * 100) + '%'}</td><td class="n">${ov(r)}</td></tr>`).join('') : '<tr><td colspan="7" class="mut">No history rounds yet.</td></tr>';
+  const L = st.league, lk = (t, a) => `<div class="kpi"><div class="small mut">${t}</div><div class="num">${a.hit == null ? '—' : Math.round(a.hit * 100) + '% right'}</div><div class="small mut">${a.n} calls · avg accuracy ${a.avg == null ? '—' : sgn(Math.round(a.avg))}</div></div>`;
+  $('league').innerHTML = lk('Called for hype or gut', L.hype) + lk('Called on evidence', L.evidence) + lk('Seen on social media', L.social) + lk('Found via news or research', L.research);
+  $('feed').innerHTML = [...all].reverse().slice(0, 20).map(c => `<tr><td>${esc(c.name)}</td><td>${c.mode === 'live' ? 'Live' : 'History'}</td><td>${esc(c.t)}</td><td>${c.dir === 'up' ? '▲' : '▼'} ${frame(c.fk).label}</td><td>${esc(REASONS[c.reason]?.label)}</td><td>${esc(SOURCES[c.source])}</td><td class="n">${c.conf}%</td><td class="n">${c.res ? (c.res.right ? '<span class="pos">Right</span>' : '<span class="neg">Wrong</span>') : 'open'}</td></tr>`).join('') || '<tr><td colspan="8" class="mut">No calls yet.</td></tr>';
+  if (open.some(c => frame(c.fk).min) && !$('v-port').hidden) timer = setTimeout(refresh, 20000);
+}
+
+/* ---------- boot ---------- */
+async function boot() {
+  if (!auth) { $('login').hidden = false; $('app').hidden = true; return; }
+  $('login').hidden = true; $('app').hidden = false; $('uname').textContent = auth.username;
+  drawPop(); drawStatus(); await loadClubs();
+}
+boot();
+</script>
+</body>
+</html>
