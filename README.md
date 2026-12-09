@@ -33,7 +33,7 @@ Decisions under risk (stating a probability) · overconfidence (Brier points, ov
 https://hackathon-f3-hunch-w393.vercel.app
 
 ## Demo for the lecturer
-Log in as **lecturer** / **hunch-demo**. You are in **Demo club (MNG304 F3)** (code **HUNCH7**) with three demo players (ana_demo, tomas_demo, lina_demo) who already have live and history calls, built from real past prices, so the leaderboards, portfolio and hype vs evidence league are filled. Anyone can create their own account and join with code HUNCH7. (The demo is created once by opening `/api/seed`.)
+Log in as **demo** / **eigirdas**. You are in **Demo club (MNG304 F3)** (code **HUNCH7**) with three demo players (ana_demo, tomas_demo, lina_demo) who already have live and history calls, built from real past prices, so the leaderboards, portfolio and hype vs evidence league are filled. Anyone can create their own account and join with code HUNCH7. (The demo is created once by opening `/api/seed`.)
 
 ## Built with
 Plain HTML/JS · Vercel serverless functions · Finnhub API (key: company news + profile) · Yahoo Finance chart and search APIs (US and Xetra, no key) · SEC EDGAR API · ApeWisdom API · Upstash Redis (accounts, clubs, calls) · Node crypto (scrypt password hashing, HMAC-signed sessions)

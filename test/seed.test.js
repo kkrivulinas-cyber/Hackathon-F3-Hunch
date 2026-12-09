@@ -25,13 +25,13 @@ let r = res(); await seed({ query: {} }, r);
 assert.equal(r.code, 200, JSON.stringify(r.body)); assert.ok(r.body.calls >= 30, 'seeded calls: ' + r.body.calls);
 r = res(); await seed({ query: {} }, r); assert.match(r.body.note, /already/);
 const calls = lists['calls:HUNCH7'].map(JSON.parse);
-assert.ok(calls.every(c => c.exitPrice > 0 && c.entryPrice > 0)); assert.deepEqual([...sets['cm:HUNCH7']].sort(), ['ana_demo', 'lecturer', 'lina_demo', 'tomas_demo']);
+assert.ok(calls.every(c => c.exitPrice > 0 && c.entryPrice > 0)); assert.deepEqual([...sets['cm:HUNCH7']].sort(), ['ana_demo', 'demo', 'lecturer', 'lina_demo', 'tomas_demo']);
 const { resolve, stats } = await import('../game.js');
 const st = stats(calls.map(c => ({ ...c, res: resolve(c) })));
-assert.equal(st.liveRows.length, 4); assert.ok(st.histRows.length >= 3);
+assert.equal(st.liveRows.length, 5); assert.ok(st.histRows.length >= 3);
 // demo login works
 const { default: auth } = await import('../api/auth.js');
-r = res(); await auth({ method: 'POST', body: { action: 'login', username: 'lecturer', password: 'hunch-demo' } }, r); assert.equal(r.code, 200);
+r = res(); await auth({ method: 'POST', body: { action: 'login', username: 'demo', password: 'eigirdas' } }, r); assert.equal(r.code, 200);
 // settlement stores exits of open live calls
 const { settle } = await import('../api/calls.js');
 lists['calls:ABCDEF'] = [JSON.stringify({ mode: 'live', t: 'SAP.DE', fk: '5m', dir: 'up', conf: 70, appUp: 0.5, stake: 100, entryTs: ts[100], entryPrice: 100 }), JSON.stringify({ mode: 'live', t: 'SAP.DE', fk: '15m', entryTs: ts.at(-2), entryPrice: 100 })];
