@@ -101,7 +101,7 @@ export const previewPts = (mode, conf, reason, fk) => {
 // call.entryTs (unix s, intraday) or call.entryDate (daily). data: {daily, intra}
 export function resolve(call, data) {
   const f = frame(call.fk); let exit = null, exitAt = null;
-  if (call.mode === 'history') { exit = call.exitPrice; exitAt = call.exitAt; }
+  if (call.exitPrice != null) { exit = call.exitPrice; exitAt = call.exitAt; } // history rounds, and live calls already settled on the server
   else if (f.min && data?.intra) {
     const target = call.entryTs + f.min * 60, i = data.intra.ts.findIndex(t => t >= target);
     if (i >= 0 && data.intra.ts[i] - target < 30 * 60) { exit = data.intra.close[i]; exitAt = data.intra.ts[i]; }

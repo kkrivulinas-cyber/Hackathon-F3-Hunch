@@ -37,14 +37,27 @@ async function reddit(t) {
   return null;
 }
 
+// Finnhub (free API key in FINNHUB_KEY): company profile + last 7 days of company news. US stocks on the free plan.
+async function finnhub(t) {
+  const k = process.env.FINNHUB_KEY; if (!k) return null;
+  const d = x => x.toISOString().slice(0, 10), to = new Date(), from = new Date(Date.now() - 7 * 864e5);
+  const [p, n] = await Promise.all([
+    getJSON(`https://finnhub.io/api/v1/stock/profile2?symbol=${encodeURIComponent(t)}&token=${k}`, { ttl: 86400 }).catch(() => ({})),
+    getJSON(`https://finnhub.io/api/v1/company-news?symbol=${encodeURIComponent(t)}&from=${d(from)}&to=${d(to)}&token=${k}`, { ttl: 900 }).catch(() => [])
+  ]);
+  return { industry: p.finnhubIndustry || null, marketCap: p.marketCapitalization ? p.marketCapitalization * 1e6 : null,
+    news: (Array.isArray(n) ? n : []).slice(0, 5).map(x => ({ headline: x.headline, source: x.source, url: x.url, datetime: x.datetime })) };
+}
+
 export default async function handler(req, res) {
   const t = String(req.query.t || '').toUpperCase().trim();
   if (!okTicker(t)) return send(res, 400, { error: 'Use a ticker like AAPL or SAP.DE.' });
   const us = marketOf(t) === 'US';
-  const [d, i, s, a] = await Promise.allSettled([daily(t), intraday(t), us ? sec(t) : Promise.resolve([]), us ? reddit(t) : Promise.resolve(null)]);
+  const [d, i, s, a, f] = await Promise.allSettled([daily(t), intraday(t), us ? sec(t) : Promise.resolve([]), us ? reddit(t) : Promise.resolve(null), us ? finnhub(t) : Promise.resolve(null)]);
   if (d.status === 'rejected') return send(res, 404, { error: `No price data for ${t}.` });
   const D = d.value;
   send(res, 200, { t, market: us ? 'US' : 'DE', name: D.meta.name || t, exchange: D.meta.exchange, currency: D.meta.currency,
     daily: { dates: D.dates, close: D.close, volume: D.volume }, intra: i.status === 'fulfilled' ? i.value : null,
-    filings: s.status === 'fulfilled' ? s.value : [], reddit: a.status === 'fulfilled' ? a.value : null, asOf: new Date().toISOString() }, 30);
+    filings: s.status === 'fulfilled' ? s.value : [], reddit: a.status === 'fulfilled' ? a.value : null,
+    news: f.status === 'fulfilled' && f.value ? f.value.news : [], profile: f.status === 'fulfilled' && f.value ? { industry: f.value.industry, marketCap: f.value.marketCap } : null, asOf: new Date().toISOString() }, 30);
 }

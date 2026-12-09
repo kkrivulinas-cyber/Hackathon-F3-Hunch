@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "description": "Hunch: a stock-call game for investment clubs with Brier-scored confidence, paper portfolios and a hype-vs-evidence league (MNG304 hackathon, F3)",
-  "scripts": { "test": "node test/game.test.js" },
+  "scripts": { "test": "node test/game.test.js && node test/seed.test.js" },
   "engines": { "node": ">=18" }
 }

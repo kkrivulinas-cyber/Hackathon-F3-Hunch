@@ -117,7 +117,7 @@ nav.tabs button.on{color:#fff;border-color:var(--lime)}
       <div class="card">
         <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><h3 id="sname" style="font-size:21px"></h3><span class="small mut" id="sdate"></span></div>
         <div class="fig"><svg id="chart" role="img" aria-label="Price chart"></svg></div>
-        <div id="flags"></div><div class="small mut" style="margin-top:8px" id="sugtext"></div>
+        <div id="flags"></div><div class="small mut" style="margin-top:8px" id="sugtext"></div><div id="news" style="margin-top:12px"></div>
       </div>
       <div>
         <div class="lbl">3 · Timeframe</div><div class="chips" id="fr"></div>
@@ -312,6 +312,8 @@ function draw() {
   $('conf').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { T.conf = +b.dataset.v; draw(); } };
   $('sugchip').innerHTML = `Hunch says <b>${Math.round(s.pUp * 100)}% up</b> in ${f.label}`;
   $('sugtext').textContent = `Hunch's estimate: in ${s.n} past ${f.label} windows this stock rose ${s.ups} times; pulled toward 50%${s.fl.length ? ', adjusted for the flags above' : ''}.`;
+  const nw = mode === 'live' ? (stock.news || []) : [];
+  $('news').innerHTML = nw.length ? `<div class="small" style="font-weight:700">Latest news <span class="mut" style="font-weight:400">· Finnhub</span></div>` + nw.slice(0, 3).map(x => `<div class="small" style="margin-top:6px"><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.headline)}</a> <span class="mut">${esc(x.source)} · ${new Date(x.datetime * 1000).toLocaleDateString()}</span></div>`).join('') : '';
   $('flags').innerHTML = s.fl.map(x => `<div class="flag">${esc(x.text)}${x.url ? ` · <a href="${esc(x.url)}" target="_blank" rel="noopener">filing</a>` : ''}</div>`).join('');
   $('prev').innerHTML = T.conf ? (p => `<span>If right <b class="pos">${sgn(p.ifRight)}</b></span><span>If wrong <b class="neg">${sgn(p.ifWrong)}</b></span><span class="mut">${mode === 'live' ? (f.days ? 'day call ×2' : '') : 'history rating'}</span>`)(previewPts(mode, T.conf, T.why || 'gut', T.fk)) : '';
   const closed = mode === 'live' && !marketStatus(stock.market).open;

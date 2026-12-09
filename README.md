@@ -30,10 +30,13 @@ Both use the Brier score: 100 − 400 × (outcome − confidence)². Right at 10
 Decisions under risk (stating a probability) · overconfidence (Brier points, overconfidence column) · testable hypotheses (direction + time + reason) · say vs do evidence (reasoning points) · herding ("seen on" + the hype vs evidence league) · cheapest experiment (paper portfolio, history mode) · independent judgements (each call is locked privately).
 
 ## Live link
-https://…
+https://hackathon-f3-hunch-w393.vercel.app
+
+## Demo for the lecturer
+Log in as **lecturer** / **hunch-demo**. You are in **Demo club (MNG304 F3)** (code **HUNCH7**) with three demo players (ana_demo, tomas_demo, lina_demo) who already have live and history calls, built from real past prices, so the leaderboards, portfolio and hype vs evidence league are filled. Anyone can create their own account and join with code HUNCH7. (The demo is created once by opening `/api/seed`.)
 
 ## Built with
-Plain HTML/JS · Vercel serverless functions · Yahoo Finance chart and search APIs (US and Xetra, no key) · SEC EDGAR API · ApeWisdom API · Upstash Redis (accounts, clubs, calls) · Node crypto (scrypt password hashing, HMAC-signed sessions)
+Plain HTML/JS · Vercel serverless functions · Finnhub API (key: company news + profile) · Yahoo Finance chart and search APIs (US and Xetra, no key) · SEC EDGAR API · ApeWisdom API · Upstash Redis (accounts, clubs, calls) · Node crypto (scrypt password hashing, HMAC-signed sessions)
 
 ## Deploy (about 10 minutes)
 1. GitHub → New repository (public) → "uploading an existing file" → drag in **the contents** of the `hunch` folder (including the `api` and `test` folders) → Commit.
@@ -42,6 +45,7 @@ Plain HTML/JS · Vercel serverless functions · Yahoo Finance chart and search A
 4. Project → **Settings → Environment Variables**:
    - `AUTH_SECRET`: any long random text (it signs login sessions)
    - `SEC_USER_AGENT`: `Hunch ISM student project yourname@stud.ism.lt`
+   - `FINNHUB_KEY`: free key from finnhub.io (company news on the stock card)
 5. **Deployments → Redeploy**. Open the link logged out on a phone, create an account, create a club.
 
 Keys and secrets live only in Vercel's settings, never in the repo.
